@@ -1,16 +1,16 @@
 {
-    "geode": "6.1.0",
+    "geode": "5.10.1",
     "gd": {
-        "android": "2.2091",
-        "win": "2.2091",
-        "mac": "2.2091",
-        "ios": "2.2091"
+        "android": "2.2081",
+        "win": "2.2081",
+        "mac": "2.2081",
+        "ios": "2.2081"
     },
-    "version": "v1.7.14",
-    "id": "hiimjustin000.integrated_demonlist",
-    "name": "Integrated Demonlist",
-    "developer": "hiimjasmine00",
-    "description": "Simple AREDL and Pemonlist integration.",
+    "version": "v1.0.0",
+    "id": "frelon111.tll.demonlist",
+    "name": "Integrated TLL",
+    "developer": "Frelon111",
+    "description": "Simple TLL (The Lounge List) integration // The Lounge List is a private list for a discord server",
     "resources": {
         "files": [
             "resources/*.frag",
@@ -39,9 +39,8 @@
         "geode.node-ids": ">=v1.9.0"
     },
     "links": {
-        "community": "https://discord.gg/QVKmbvBXA7",
-        "source": "https://github.com/hiimjasmine00/IntegratedDemonlist",
-        "homepage": "https://www.hiimjasmine00.com"
+        "community": "https://discord.gg/fxjCSzPUCQ",
+        "source": "https://github.com/BananeRapeuse/IntegratedTLL"
     },
     "tags": [
         "content",
