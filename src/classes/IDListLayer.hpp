@@ -1,8 +1,8 @@
 #pragma once
 #include "../IntegratedDemonlist.hpp"
-#include <Geode/binding/LevelManagerDelegate.hpp>
 #include <Geode/binding/SetIDPopupDelegate.hpp>
 #include <Geode/ui/TextInput.hpp>
+#include <Geode/binding/LevelManagerDelegate.hpp>
 #include <Geode/utils/web.hpp>
 
 class IDListLayer : public cocos2d::CCLayer, SetIDPopupDelegate, LevelManagerDelegate {
@@ -36,7 +36,8 @@ protected:
     CCMenuItemSpriteExtra* m_searchButton;
     int m_page = 0;
     std::string m_query;
-    std::vector<std::string> m_fullSearchResults;
+    std::vector<IDListDemon> m_fullSearchResults;
+    static constexpr int pageSize = 10;
     void loadLists();
 
     bool init() override;
@@ -52,8 +53,8 @@ protected:
     void onLast(cocos2d::CCObject*);
     void showLoading();
     void populateList(std::string query);
-    void loadLevelsFinished(cocos2d::CCArray* levels, const char* key, int) override;
-    void loadLevelsFailed(const char* key, int) override;
-    void setupPageInfo(std::string, const char*) override;
+    void loadLevelsFinished(cocos2d::CCArray*, const char*, int) override;
+    void loadLevelsFailed(const char*, int) override;
+    void setupPageInfo(std::string, const char*) override {}
     void setIDPopupClosed(SetIDPopup*, int) override;
 };

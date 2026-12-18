@@ -71,6 +71,15 @@ class $modify(IDLevelCell, LevelCell) {
         auto dailyLevel = m_level->m_dailyID.value() > 0;
         auto isWhite = dailyLevel || Mod::get()->getSettingValue<bool>("white-rank");
         auto rankTextNode = CCLabelBMFont::create(ranks.c_str(), "chatFont.fnt");
+        if (getID() == "tll-list-cell"_spr) {
+            rankTextNode->setAnchorPoint({1.0f, 1.0f});
+            rankTextNode->setScale(0.5f);
+            rankTextNode->limitLabelWidth(125.0f, 0.5f, 0.0f);
+            rankTextNode->setPosition({350.0f, m_height - 3.0f});
+            rankTextNode->setID("level-rank-label"_spr);
+            m_mainLayer->addChild(rankTextNode, 10);
+            return;
+        }
         rankTextNode->setPosition({346.0f, dailyLevel ? 6.0f : 1.0f});
         rankTextNode->setAnchorPoint({1.0f, 0.0f});
         rankTextNode->setScale(m_compactView ? 0.45f : 0.6f);

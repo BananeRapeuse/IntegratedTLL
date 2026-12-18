@@ -1,17 +1,19 @@
 Integrated TLL - Latest Updates
 
 - Replaced AREDL and Pemonlist integration with The Lounge List.
-- Added support for Main List, Challenge List, and Platformer List.
-- Excluded In-Completion from the mod's lists and rank display.
-- Updated the in-game list selector, search, pagination, refresh, and rank labels.
-- Added a configurable TLL website URL in the mod settings.
-- Added a compact read-only endpoint in The-Lounge-List at
-  /api/v1/tll/levels/ with optional level_id filtering.
-- Documented the new endpoint and mod setup.
-- Removed the obsolete AREDL pack screen and the incompatible Jasmine dependency.
+- Added Main, Challenge and Platformer list support. In-Completion is excluded.
+- Added a read-only TLL API endpoint at /api/v1/tll/levels/ with optional level_id filtering.
+- Added a configurable TLL website URL and set the default to https://theloungelist.tailb03a37.ts.net/the-lounge-list.
+- Restored the original mod's CustomListView layout with native Geometry Dash level cells.
+- Fixed level loading by retrieving full Geometry Dash levels using IDs from TLL.
+- Adjusted native cell height to improve spacing and prevent graphical overlap.
+- Moved TLL rank labels to the upper-right corner of list cells.
+- Resized the Main, Challenge and Platformer selector buttons using native button sprites.
+- Kept search, pagination, refresh and rank display support.
+- Removed the old AREDL pack screen and the incompatible Jasmine dependency.
 - Skipped entries without a valid Geometry Dash level ID.
-- Successfully built the Windows mod and packaged the .geode file.
+- Successfully built and packaged the Windows mod with geode build.
 
-Verification and deployment
-- The PHP API and in-game behavior still need testing on a deployed TLL site.
-- Deploy the website changes and set the TLL website URL in the mod settings.
+Verification
+- The TLL endpoint was reachable during testing.
+- The latest graphical changes compiled successfully. In-game rendering still needs verification.

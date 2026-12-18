@@ -1,8 +1,13 @@
 #include "IDListLayer.hpp"
+#include <Geode/binding/GameLevelManager.hpp>
 #include "../IntegratedDemonlist.hpp"
 #include <Geode/binding/AppDelegate.hpp>
-#include <Geode/binding/BoomListView.hpp>
-#include <Geode/binding/GameLevelManager.hpp>
+#include <Geode/binding/LevelCell.hpp>
+#include <Geode/binding/GJGameLevel.hpp>
+#include <Geode/binding/TableView.hpp>
+#include <Geode/binding/CustomListView.hpp>
+#include <Geode/binding/ButtonSprite.hpp>
+#include <Geode/cocos/layers_scenes_transitions_nodes/CCTransition.h>
 #include <Geode/binding/GJListLayer.hpp>
 #include <Geode/binding/InfoAlertButton.hpp>
 #include <Geode/binding/LoadingCircle.hpp>
@@ -11,27 +16,36 @@
 #include <Geode/loader/Mod.hpp>
 #include <Geode/utils/random.hpp>
 #include <Geode/binding/GJSearchObject.hpp>
-#include <Geode/utils/StringBuffer.hpp>
-
-static GJSearchObject* makeLevelSearch(std::vector<std::string>::const_iterator begin,
-    std::vector<std::string>::const_iterator end) {
-    auto object = GJSearchObject::create(SearchType::Type19);
-    geode::utils::StringBuffer<> query;
-    for (auto it = begin; it != end; ++it) {
-        if (it != begin) query.append(',');
-        query.append(*it);
-    }
-    object->m_searchQuery = query.str();
-    return object;
-}
-
-static std::string levelSearchKey(GJSearchObject* object) {
-    std::string key = object->getKey();
-    if (key.size() > 256) key = key.substr(key.size() - 256);
-    return key;
-}
-
+#include <Geode/binding/LevelCell.hpp>
 using namespace geode::prelude;
+
+// Use the original CustomListView layout with explicit level cells.
+// The current bindings can otherwise dispatch level objects as achievements.
+class TLLLevelListView : public CustomListView {
+public:
+    static TLLLevelListView* create(CCArray* levels) {
+        auto view = new TLLLevelListView();
+        if (view->init(levels, nullptr, 190.0f, 356.0f, 0, BoomListType::Level, 0.0f)) {
+            view->autorelease();
+            return view;
+        }
+        delete view;
+        return nullptr;
+    }
+    TableViewCell* getListCell(char const*) override {
+        auto cell = LevelCell::create(356.0f, CustomListView::getCellHeight(BoomListType::Level));
+        if (cell) cell->setID("tll-list-cell"_spr);
+        return cell;
+    }
+    void loadCell(TableViewCell* cell, int index) override {
+        auto levelCell = typeinfo_cast<LevelCell*>(cell);
+        if (!levelCell || !m_entries || index < 0 || static_cast<unsigned>(index) >= m_entries->count()) return;
+        auto level = typeinfo_cast<GJGameLevel*>(m_entries->objectAtIndex(index));
+        if (!level) return;
+        levelCell->loadFromLevel(level);
+        levelCell->updateBGColor(index);
+    }
+};
 
 IDListLayer* IDListLayer::create() {
     auto ret = new IDListLayer();
@@ -154,13 +168,8 @@ bool IDListLayer::init() {
     menu->addChild(refreshButton, 2);
 
     for (size_t i = 0; i < m_listButtons.size(); ++i) {
-        auto sprite = CCSprite::create("GJ_button_02.png");
-        sprite->setScale(0.65f);
-        auto label = CCLabelBMFont::create(IntegratedDemonlist::listNames[i], "bigFont.fnt");
-        label->setScale(0.42f);
-        label->limitLabelWidth(125.0f, 0.42f, 0.0f);
-        label->setPosition(sprite->getContentSize() / 2.0f);
-        sprite->addChild(label);
+        auto sprite = ButtonSprite::create(IntegratedDemonlist::listNames[i],
+            74, true, "bigFont.fnt", "GJ_button_02.png", 24.0f, 0.42f);
         auto button = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(IDListLayer::onSelectList));
         button->setTag(static_cast<int>(i));
         button->setPosition({ winSize.width / 2.0f + (static_cast<float>(i) - 1.0f) * 78.0f, 25.0f });
@@ -278,13 +287,13 @@ void IDListLayer::onSelectList(CCObject* sender) {
 }
 
 void IDListLayer::onPage(CCObject* sender) {
-    auto popup = SetIDPopup::create(m_page + 1, 1, (m_fullSearchResults.size() + 9) / 10, "Go to Page", "Go", true, 1, 60.0f, false, false);
+    auto popup = SetIDPopup::create(m_page + 1, 1, (m_fullSearchResults.size() + pageSize - 1) / pageSize, "Go to Page", "Go", true, 1, 60.0f, false, false);
     popup->m_delegate = this;
     popup->show();
 }
 
 void IDListLayer::onRandom(CCObject* sender) {
-    if (!m_fullSearchResults.empty()) page(random::generate(0uz, (m_fullSearchResults.size() - 1) / 10));
+    if (!m_fullSearchResults.empty()) page(random::generate(0uz, (m_fullSearchResults.size() - 1) / pageSize));
 }
 
 void IDListLayer::onFirst(CCObject* sender) {
@@ -292,7 +301,7 @@ void IDListLayer::onFirst(CCObject* sender) {
 }
 
 void IDListLayer::onLast(CCObject* sender) {
-    if (!m_fullSearchResults.empty()) page((m_fullSearchResults.size() - 1) / 10);
+    if (!m_fullSearchResults.empty()) page((m_fullSearchResults.size() - 1) / pageSize);
 }
 
 void IDListLayer::showLoading() {
@@ -311,76 +320,72 @@ void IDListLayer::showLoading() {
 
 void IDListLayer::populateList(std::string query) {
     m_fullSearchResults.clear();
-    auto searchSprite = static_cast<CCSprite*>(m_searchButton->getNormalImage());
-    if (query.empty()) {
-        for (auto& level : IntegratedDemonlist::lists[m_selected]) {
-            m_fullSearchResults.push_back(fmt::to_string(level.id));
-        }
-        searchSprite->setDisplayFrame(CCSpriteFrameCache::get()->spriteFrameByName("gj_findBtn_001.png"));
+    auto lowerQuery = string::toLower(query);
+    for (auto const& level : IntegratedDemonlist::lists[m_selected]) {
+        if (!lowerQuery.empty() && !string::toLower(level.name).contains(lowerQuery)) continue;
+        m_fullSearchResults.push_back(level);
     }
-    else {
-        auto lowerQuery = string::toLower(query);
-        for (auto& level : IntegratedDemonlist::lists[m_selected]) {
-            if (!string::toLower(level.name).contains(lowerQuery)) continue;
-            m_fullSearchResults.push_back(fmt::to_string(level.id));
-        }
-        auto texture = CCTextureCache::get()->addImage("ID_findBtnOn_001.png"_spr, false);
-        searchSprite->setDisplayFrame(CCSpriteFrame::createWithTexture(texture, { { 0.0f, 0.0f }, texture->getContentSize() }));
-    }
-
     m_query = std::move(query);
+    auto searchSprite = static_cast<CCSprite*>(m_searchButton->getNormalImage());
+    if (m_query.empty()) {
+        searchSprite->setDisplayFrame(CCSpriteFrameCache::get()->spriteFrameByName("gj_findBtn_001.png"));
+    } else {
+        auto texture = CCTextureCache::get()->addImage("ID_findBtnOn_001.png"_spr, false);
+        searchSprite->setDisplayFrame(CCSpriteFrame::createWithTexture(texture, {{0.0f, 0.0f}, texture->getContentSize()}));
+    }
 
+    auto pages = (m_fullSearchResults.size() + pageSize - 1) / pageSize;
+    if (m_page >= static_cast<int>(pages)) m_page = 0;
+    m_searchBarMenu->setVisible(true);
+    m_countLabel->setVisible(true);
+    m_loadingCircle->setVisible(false);
+    m_countLabel->setString(pages ? fmt::format("{} to {} of {}", m_page * pageSize + 1,
+        std::min(m_fullSearchResults.size(), static_cast<size_t>((m_page + 1) * pageSize)),
+        m_fullSearchResults.size()).c_str() : "No levels");
+    m_countLabel->limitLabelWidth(100.0f, 0.6f, 0.0f);
+    m_leftButton->setVisible(m_page > 0);
+    m_rightButton->setVisible(static_cast<size_t>(m_page + 1) < pages);
+    m_firstButton->setVisible(m_page > 0);
+    m_lastButton->setVisible(static_cast<size_t>(m_page + 1) < pages);
+    m_pageButton->setVisible(pages > 1);
+    m_randomButton->setVisible(pages > 1);
+    m_pageLabel->setString(fmt::to_string(m_page + 1).c_str());
     if (m_fullSearchResults.empty()) {
         loadLevelsFinished(CCArray::create(), "", 0);
-        m_countLabel->setString("");
+        return;
     }
-    else {
-        auto glm = GameLevelManager::get();
-        glm->m_levelManagerDelegate = this;
-
-        auto searchObject = makeLevelSearch(
-            m_fullSearchResults.begin() + m_page * 10,
-            std::min(m_fullSearchResults.end(), m_fullSearchResults.begin() + std::min<size_t>(m_fullSearchResults.size(), (m_page + 1) * 10))
-        );
-
-        if (auto storedLevels = glm->getStoredOnlineLevels(levelSearchKey(searchObject).c_str())) {
-            loadLevelsFinished(storedLevels, "", 0);
-            setupPageInfo("", "");
-        }
-        else glm->getOnlineLevels(searchObject);
+    auto end = std::min(m_fullSearchResults.size(), static_cast<size_t>((m_page + 1) * pageSize));
+    std::string ids;
+    for (size_t i = m_page * pageSize; i < end; ++i) {
+        if (!ids.empty()) ids += ',';
+        ids += fmt::to_string(m_fullSearchResults[i].id);
     }
+    auto search = GJSearchObject::create(SearchType::Type19);
+    search->m_searchQuery = ids;
+    auto key = std::string(search->getKey());
+    if (key.size() > 256) key.erase(0, key.size() - 256);
+    auto manager = GameLevelManager::get();
+    manager->m_levelManagerDelegate = this;
+    if (auto stored = manager->getStoredOnlineLevels(key.c_str())) loadLevelsFinished(stored, "", 0);
+    else manager->getOnlineLevels(search);
 }
 
 void IDListLayer::loadLevelsFinished(CCArray* levels, const char*, int) {
     if (auto listView = m_list->m_listView) {
         listView->removeFromParent();
         listView->release();
+        m_list->m_listView = nullptr;
     }
-
-    // BoomListView handles GJGameLevel entries. CustomListView can interpret
-    // them as achievement dictionaries when constructing its cells.
-    auto listView = BoomListView::create(levels, nullptr, 190.0f, 356.0f, 0, BoomListType::Level, 0.0f);
-    if (!listView) {
-        loadLevelsFailed("", 0);
-        return;
+    if (levels && levels->count() > 0) {
+        auto listView = TLLLevelListView::create(levels);
+        if (!listView) return loadLevelsFailed("", 0);
+        listView->retain();
+        m_list->addChild(listView, 6, 9);
+        m_list->m_listView = listView;
     }
-    listView->retain();
-    m_list->addChild(listView, 6, 9);
-    m_list->m_listView = listView;
-
     m_searchBarMenu->setVisible(true);
     m_countLabel->setVisible(true);
     m_loadingCircle->setVisible(false);
-    auto size = m_fullSearchResults.size();
-    if (size > 10) {
-        auto maxPage = (size - 1) / 10;
-        m_leftButton->setVisible(m_page > 0);
-        m_rightButton->setVisible(m_page < maxPage);
-        m_firstButton->setVisible(m_page > 0);
-        m_lastButton->setVisible(m_page < maxPage);
-        m_pageButton->setVisible(true);
-        m_randomButton->setVisible(true);
-    }
 }
 
 void IDListLayer::loadLevelsFailed(const char*, int) {
@@ -390,10 +395,14 @@ void IDListLayer::loadLevelsFailed(const char*, int) {
     FLAlertLayer::create("Load Failed", "Failed to load levels. Please try again later.", "OK")->show();
 }
 
-void IDListLayer::setupPageInfo(std::string, const char*) {
-    m_countLabel->setString(fmt::format("{} to {} of {}", m_page * 10 + 1,
-        std::min<int>(m_fullSearchResults.size(), (m_page + 1) * 10), m_fullSearchResults.size()).c_str());
-    m_countLabel->limitLabelWidth(100.0f, 0.6f, 0.0f);
+IDListLayer::~IDListLayer() {
+    if (auto listView = m_list->m_listView) {
+        listView->removeFromParent();
+        listView->release();
+        m_list->m_listView = nullptr;
+    }
+    auto manager = GameLevelManager::get();
+    if (manager->m_levelManagerDelegate == this) manager->m_levelManagerDelegate = nullptr;
 }
 
 void IDListLayer::onSearch(CCObject*) {
@@ -409,7 +418,7 @@ void IDListLayer::onSearch(CCObject*) {
 }
 
 void IDListLayer::page(int page) {
-    auto maxPage = (m_fullSearchResults.size() + 9) / 10;
+    auto maxPage = (m_fullSearchResults.size() + pageSize - 1) / pageSize;
     m_page = maxPage > 0 ? (maxPage + (page % maxPage)) % maxPage : 0;
     showLoading();
     populateList(m_query);
@@ -439,12 +448,16 @@ void IDListLayer::keyBackClicked() {
 }
 
 void IDListLayer::setIDPopupClosed(SetIDPopup*, int page) {
-    m_page = std::clamp<int>(page - 1, 0, (m_fullSearchResults.size() - 1) / 10);
+    if (m_fullSearchResults.empty()) return;
+    m_page = std::clamp<int>(page - 1, 0, (m_fullSearchResults.size() - 1) / pageSize);
     showLoading();
     populateList(m_query);
 }
 
-IDListLayer::~IDListLayer() {
-    auto glm = GameLevelManager::get();
-    if (glm->m_levelManagerDelegate == this) glm->m_levelManagerDelegate = nullptr;
-}
+
+
+
+
+
+
+
