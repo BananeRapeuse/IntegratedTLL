@@ -1,7 +1,7 @@
 #include "IDListLayer.hpp"
 #include "../IntegratedDemonlist.hpp"
 #include <Geode/binding/AppDelegate.hpp>
-#include <Geode/binding/CustomListView.hpp>
+#include <Geode/binding/BoomListView.hpp>
 #include <Geode/binding/GameLevelManager.hpp>
 #include <Geode/binding/GJListLayer.hpp>
 #include <Geode/binding/InfoAlertButton.hpp>
@@ -357,7 +357,13 @@ void IDListLayer::loadLevelsFinished(CCArray* levels, const char*, int) {
         listView->release();
     }
 
-    auto listView = CustomListView::create(levels, BoomListType::Level, 190.0f, 356.0f);
+    // BoomListView handles GJGameLevel entries. CustomListView can interpret
+    // them as achievement dictionaries when constructing its cells.
+    auto listView = BoomListView::create(levels, nullptr, 190.0f, 356.0f, 0, BoomListType::Level, 0.0f);
+    if (!listView) {
+        loadLevelsFailed("", 0);
+        return;
+    }
     listView->retain();
     m_list->addChild(listView, 6, 9);
     m_list->m_listView = listView;

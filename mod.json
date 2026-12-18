@@ -25,7 +25,7 @@
             "name": "The Lounge List website URL",
             "description": "Base URL of the TLL website, including any installation subdirectory.",
             "type": "string",
-            "default": ""
+            "default": "https://theloungelist.tailb03a37.ts.net/the-lounge-list"
         },
         "enable-rank": {
             "name": "Enable Demon Ranking Text",
