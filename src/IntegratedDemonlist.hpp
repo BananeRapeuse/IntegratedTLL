@@ -1,31 +1,26 @@
+#pragma once
 #include <Geode/utils/web.hpp>
+#include <array>
+#include <string>
+#include <vector>
 
 struct IDListDemon {
     int id = 0;
     int position = 0;
     std::string name;
-
-    bool operator==(const IDListDemon& other) const {
-        return id == other.id && position == other.position;
-    }
-};
-
-struct IDDemonPack {
-    std::string name;
-    std::string tierName;
-    std::vector<int> levels;
-    double points = 0.0;
-    int tier = 0;
 };
 
 namespace IntegratedDemonlist {
-    extern std::vector<IDListDemon> aredl;
-    extern std::vector<IDDemonPack> aredlPacks;
-    extern std::vector<IDListDemon> pemonlist;
-    extern bool aredlLoaded;
-    extern bool pemonlistLoaded;
+    enum class List : size_t { Main, Challenge, Platformer };
+    inline constexpr std::array<char const*, 3> listNames = {"Main List", "Challenge List", "Platformer List"};
+    inline constexpr std::array<char const*, 3> listKeys = {"main", "challenge", "platformer"};
+    using Lists = std::array<std::vector<IDListDemon>, 3>;
+    extern Lists lists;
+    bool hasCurrentLevels();
 
-    void loadAREDL(geode::async::TaskHolder<geode::utils::web::WebResponse>&, geode::Function<void()>, geode::CopyableFunction<void(int)>);
-    void loadAREDLPacks(geode::async::TaskHolder<geode::utils::web::WebResponse>&, geode::Function<void()>, geode::CopyableFunction<void(int)>);
-    void loadPemonlist(geode::async::TaskHolder<geode::utils::web::WebResponse>&, geode::Function<void()>, geode::CopyableFunction<void(int)>);
+    std::string levelsURL(int levelID = 0);
+    // Returns false if the response does not match the TLL contract.
+    bool parseLevels(matjson::Value const& json, Lists& result);
+    void loadTLL(geode::async::TaskHolder<geode::utils::web::WebResponse>&,
+        geode::Function<void()>, geode::CopyableFunction<void(int)>);
 }

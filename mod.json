@@ -21,6 +21,12 @@
         ]
     },
     "settings": {
+        "tll-url": {
+            "name": "The Lounge List website URL",
+            "description": "Base URL of the TLL website, including any installation subdirectory.",
+            "type": "string",
+            "default": ""
+        },
         "enable-rank": {
             "name": "Enable Demon Ranking Text",
             "description": "Whether or not to display the demon ranking text.",

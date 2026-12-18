@@ -10,7 +10,26 @@
 #include <Geode/cocos/textures/CCTextureCache.h>
 #include <Geode/loader/Mod.hpp>
 #include <Geode/utils/random.hpp>
-#include <jasmine/search.hpp>
+#include <Geode/binding/GJSearchObject.hpp>
+#include <Geode/utils/StringBuffer.hpp>
+
+static GJSearchObject* makeLevelSearch(std::vector<std::string>::const_iterator begin,
+    std::vector<std::string>::const_iterator end) {
+    auto object = GJSearchObject::create(SearchType::Type19);
+    geode::utils::StringBuffer<> query;
+    for (auto it = begin; it != end; ++it) {
+        if (it != begin) query.append(',');
+        query.append(*it);
+    }
+    object->m_searchQuery = query.str();
+    return object;
+}
+
+static std::string levelSearchKey(GJSearchObject* object) {
+    std::string key = object->getKey();
+    if (key.size() > 256) key = key.substr(key.size() - 256);
+    return key;
+}
 
 using namespace geode::prelude;
 
@@ -30,16 +49,6 @@ CCScene* IDListLayer::scene() {
     ret->addChild(IDListLayer::create());
     return ret;
 }
-
-bool pemonlistEnabled = false;
-constexpr std::string_view aredlInfo =
-    "The <cg>All Rated Extreme Demons List</c> (<cg>AREDL</c>) is an <cp>unofficial ranking</c> "
-    "of all rated <cj>classic mode</c> <cr>extreme demons</c> in Geometry Dash.\n"
-    "It is managed by <cy>C6Carbon</c> and <cy>Padahk</c>.";
-constexpr std::string_view pemonlistInfo =
-    "The <cg>Pemonlist</c> is an <cp>unofficial ranking</c> of the top 150 <cj>platformer mode</c> <cr>demons</c> in Geometry Dash.\n"
-    "It is managed by <cy>camila314</c>, <cy>Extatica</c>, <cy>IvanCrafter026</c>, <cy>Megu</c>, <cy>Voiddle</c>, "
-    "<cy>FakeHATETAG</c>, and <cy>Enzo1141</c>.";
 
 bool IDListLayer::init() {
     if (!CCLayer::init()) return false;
@@ -76,7 +85,7 @@ bool IDListLayer::init() {
     m_countLabel->setID("level-count-label");
     addChild(m_countLabel);
 
-    m_list = GJListLayer::create(nullptr, pemonlistEnabled ? "Pemonlist" : "All Rated Extreme Demons List", { 0, 0, 0, 180 }, 356.0f, 220.0f, 0);
+    m_list = GJListLayer::create(nullptr, IntegratedDemonlist::listNames[m_selected], { 0, 0, 0, 180 }, 356.0f, 220.0f, 0);
     m_list->setPosition(winSize / 2.0f - m_list->getContentSize() / 2.0f);
     m_list->setID("GJListLayer");
     addChild(m_list, 2);
@@ -98,11 +107,9 @@ bool IDListLayer::init() {
     m_searchButton->setID("search-button");
     m_searchBarMenu->addChild(m_searchButton);
 
-    m_searchBar = TextInput::create(310.0f, "Search Demons...");
+    m_searchBar = TextInput::create(310.0f, "Search Levels...");
     m_searchBar->setPosition({ 165.0f, 15.0f });
-    m_searchBar->setAlignment(Label::Alignment::Left);
-    m_searchBar->setPlaceholderScale(0.4f);
-    m_searchBar->setFontScale(0.4f);
+    m_searchBar->setTextAlign(TextInputAlign::Left);
     auto bgSprite = m_searchBar->getBGSprite();
     bgSprite->setContentSize({ 620.0f, 40.0f });
     bgSprite->setScale(0.5f);
@@ -134,21 +141,11 @@ bool IDListLayer::init() {
     m_rightButton->setID("next-page-button");
     menu->addChild(m_rightButton);
 
-    m_infoButton = InfoAlertButton::create(pemonlistEnabled ? "Pemonlist" : "All Rated Extreme Demons List",
-        pemonlistEnabled ? std::string(pemonlistInfo) : std::string(aredlInfo), 1.0f);
+    m_infoButton = InfoAlertButton::create("The Lounge List",
+        "Browse the Main, Challenge and Platformer lists from The Lounge List.", 1.0f);
     m_infoButton->setPosition({ 30.0f, 30.0f });
     m_infoButton->setID("info-button");
     menu->addChild(m_infoButton, 2);
-
-    m_aredlFailure = [this](int code) {
-        FLAlertLayer::create(fmt::format("Load Failed ({})", code).c_str(), "Failed to load AREDL. Please try again later.", "OK")->show();
-        m_loadingCircle->setVisible(false);
-    };
-
-    m_pemonlistFailure = [this](int code) {
-        FLAlertLayer::create(fmt::format("Load Failed ({})", code).c_str(), "Failed to load Pemonlist. Please try again later.", "OK")->show();
-        m_loadingCircle->setVisible(false);
-    };
 
     auto refreshBtnSpr = CCSprite::createWithSpriteFrameName("GJ_updateBtn_001.png");
     auto refreshButton = CCMenuItemSpriteExtra::create(refreshBtnSpr, this, menu_selector(IDListLayer::onRefresh));
@@ -156,21 +153,21 @@ bool IDListLayer::init() {
     refreshButton->setID("refresh-button");
     menu->addChild(refreshButton, 2);
 
-    auto starSprite = CCSprite::createWithSpriteFrameName("GJ_starsIcon_001.png");
-    starSprite->setScale(1.1f);
-    m_starToggle = CCMenuItemSpriteExtra::create(starSprite, this, menu_selector(IDListLayer::onStar));
-    m_starToggle->setPosition({ 30.0f, 60.0f });
-    m_starToggle->setColor(pemonlistEnabled ? ccColor3B { 125, 125, 125 } : ccColor3B { 255, 255, 255 });
-    m_starToggle->setID("aredl-button");
-    menu->addChild(m_starToggle, 2);
-
-    auto moonSprite = CCSprite::createWithSpriteFrameName("GJ_moonsIcon_001.png");
-    moonSprite->setScale(1.1f);
-    m_moonToggle = CCMenuItemSpriteExtra::create(moonSprite, this, menu_selector(IDListLayer::onMoon));
-    m_moonToggle->setPosition({ 60.0f, 60.0f });
-    m_moonToggle->setColor(pemonlistEnabled ? ccColor3B { 255, 255, 255 } : ccColor3B { 125, 125, 125 });
-    m_moonToggle->setID("pemonlist-button");
-    menu->addChild(m_moonToggle, 2);
+    for (size_t i = 0; i < m_listButtons.size(); ++i) {
+        auto sprite = CCSprite::create("GJ_button_02.png");
+        sprite->setScale(0.65f);
+        auto label = CCLabelBMFont::create(IntegratedDemonlist::listNames[i], "bigFont.fnt");
+        label->setScale(0.42f);
+        label->limitLabelWidth(125.0f, 0.42f, 0.0f);
+        label->setPosition(sprite->getContentSize() / 2.0f);
+        sprite->addChild(label);
+        auto button = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(IDListLayer::onSelectList));
+        button->setTag(static_cast<int>(i));
+        button->setPosition({ winSize.width / 2.0f + (static_cast<float>(i) - 1.0f) * 78.0f, 25.0f });
+        button->setColor(i == m_selected ? ccColor3B{255, 255, 255} : ccColor3B{125, 125, 125});
+        m_listButtons[i] = button;
+        menu->addChild(button, 2);
+    }
 
     auto pageBtnSpr = CCSprite::create("GJ_button_02.png");
     pageBtnSpr->setScale(0.7f);
@@ -228,22 +225,8 @@ bool IDListLayer::init() {
     setKeypadEnabled(true);
     setKeyboardEnabled(true);
 
-    if (pemonlistEnabled && IntegratedDemonlist::pemonlistLoaded) {
-        populateList("");
-    }
-    else if (pemonlistEnabled) {
-        IntegratedDemonlist::loadPemonlist(m_pemonlistListener, [this] {
-            populateList("");
-        }, m_pemonlistFailure);
-    }
-    else if (IntegratedDemonlist::aredlLoaded) {
-        populateList("");
-    }
-    else {
-        IntegratedDemonlist::loadAREDL(m_aredlListener, [this] {
-            populateList("");
-        }, m_aredlFailure);
-    }
+    if (IntegratedDemonlist::hasCurrentLevels()) populateList("");
+    else loadLists();
 
     return true;
 }
@@ -260,64 +243,38 @@ void IDListLayer::onNextPage(CCObject* sender) {
     page(m_page + 1);
 }
 
-void IDListLayer::onRefresh(CCObject* sender) {
+void IDListLayer::loadLists() {
     showLoading();
-    if (pemonlistEnabled) {
-        IntegratedDemonlist::loadPemonlist(m_pemonlistListener, [this, query = m_query] {
-            populateList(std::move(query));
-        }, m_pemonlistFailure);
-    }
-    else {
-        IntegratedDemonlist::loadAREDL(m_aredlListener, [this, query = m_query] {
-            populateList(std::move(query));
-        }, m_aredlFailure);
-    }
+    IntegratedDemonlist::loadTLL(m_listener, [this] {
+        m_page = 0;
+        populateList(m_query);
+    }, [this](int code) {
+        m_searchBarMenu->setVisible(true);
+        m_countLabel->setVisible(true);
+        m_loadingCircle->setVisible(false);
+        auto message = code == -1 ? "Set the TLL website URL in the mod settings, then refresh."
+            : code == -2 ? "The TLL server returned an invalid response."
+            : "Could not load The Lounge List. Check the website URL and try again.";
+        FLAlertLayer::create(fmt::format("Load Failed ({})", code).c_str(), message, "OK")->show();
+    });
 }
 
-void IDListLayer::onStar(CCObject* sender) {
-    if (!pemonlistEnabled) return;
-    pemonlistEnabled = false;
-    m_starToggle->setColor({ 255, 255, 255 });
-    m_moonToggle->setColor({ 125, 125, 125 });
-    showLoading();
-    if (auto listTitle = static_cast<CCLabelBMFont*>(m_list->getChildByID("title"))) {
-        listTitle->setString("All Rated Extreme Demons List");
-        listTitle->limitLabelWidth(280.0f, 0.8f, 0.0f);
-    }
-    m_infoButton->m_title = "All Rated Extreme Demons List";
-    m_infoButton->m_description = aredlInfo;
-    m_fullSearchResults.clear();
-    if (IntegratedDemonlist::aredlLoaded) {
-        page(0);
-    }
-    else {
-        IntegratedDemonlist::loadAREDL(m_aredlListener, [this] {
-            page(0);
-        }, m_aredlFailure);
-    }
+void IDListLayer::onRefresh(CCObject*) {
+    loadLists();
 }
 
-void IDListLayer::onMoon(CCObject* sender) {
-    if (pemonlistEnabled) return;
-    pemonlistEnabled = true;
-    m_starToggle->setColor({ 125, 125, 125 });
-    m_moonToggle->setColor({ 255, 255, 255 });
-    showLoading();
-    if (auto listTitle = static_cast<CCLabelBMFont*>(m_list->getChildByID("title"))) {
-        listTitle->setString("Pemonlist");
-        listTitle->limitLabelWidth(280.0f, 0.8f, 0.0f);
+void IDListLayer::onSelectList(CCObject* sender) {
+    auto index = static_cast<size_t>(sender->getTag());
+    if (index >= m_listButtons.size() || index == m_selected) return;
+    m_selected = index;
+    for (size_t i = 0; i < m_listButtons.size(); ++i)
+        m_listButtons[i]->setColor(i == index ? ccColor3B{255, 255, 255} : ccColor3B{125, 125, 125});
+    if (auto title = static_cast<CCLabelBMFont*>(m_list->getChildByID("title"))) {
+        title->setString(IntegratedDemonlist::listNames[index]);
+        title->limitLabelWidth(280.0f, 0.8f, 0.0f);
     }
-    m_infoButton->m_title = "Pemonlist";
-    m_infoButton->m_description = pemonlistInfo;
-    m_fullSearchResults.clear();
-    if (IntegratedDemonlist::pemonlistLoaded) {
-        page(0);
-    }
-    else {
-        IntegratedDemonlist::loadPemonlist(m_pemonlistListener, [this] {
-            page(0);
-        }, m_pemonlistFailure);
-    }
+    m_page = 0;
+    if (IntegratedDemonlist::hasCurrentLevels()) populateList(m_query);
 }
 
 void IDListLayer::onPage(CCObject* sender) {
@@ -327,7 +284,7 @@ void IDListLayer::onPage(CCObject* sender) {
 }
 
 void IDListLayer::onRandom(CCObject* sender) {
-    page(random::generate(0uz, (m_fullSearchResults.size() - 1) / 10));
+    if (!m_fullSearchResults.empty()) page(random::generate(0uz, (m_fullSearchResults.size() - 1) / 10));
 }
 
 void IDListLayer::onFirst(CCObject* sender) {
@@ -335,7 +292,7 @@ void IDListLayer::onFirst(CCObject* sender) {
 }
 
 void IDListLayer::onLast(CCObject* sender) {
-    page((m_fullSearchResults.size() - 1) / 10);
+    if (!m_fullSearchResults.empty()) page((m_fullSearchResults.size() - 1) / 10);
 }
 
 void IDListLayer::showLoading() {
@@ -356,14 +313,14 @@ void IDListLayer::populateList(std::string query) {
     m_fullSearchResults.clear();
     auto searchSprite = static_cast<CCSprite*>(m_searchButton->getNormalImage());
     if (query.empty()) {
-        for (auto& level : pemonlistEnabled ? IntegratedDemonlist::pemonlist : IntegratedDemonlist::aredl) {
+        for (auto& level : IntegratedDemonlist::lists[m_selected]) {
             m_fullSearchResults.push_back(fmt::to_string(level.id));
         }
         searchSprite->setDisplayFrame(CCSpriteFrameCache::get()->spriteFrameByName("gj_findBtn_001.png"));
     }
     else {
         auto lowerQuery = string::toLower(query);
-        for (auto& level : pemonlistEnabled ? IntegratedDemonlist::pemonlist : IntegratedDemonlist::aredl) {
+        for (auto& level : IntegratedDemonlist::lists[m_selected]) {
             if (!string::toLower(level.name).contains(lowerQuery)) continue;
             m_fullSearchResults.push_back(fmt::to_string(level.id));
         }
@@ -381,12 +338,12 @@ void IDListLayer::populateList(std::string query) {
         auto glm = GameLevelManager::get();
         glm->m_levelManagerDelegate = this;
 
-        auto searchObject = jasmine::search::getObject(
+        auto searchObject = makeLevelSearch(
             m_fullSearchResults.begin() + m_page * 10,
-            std::min(m_fullSearchResults.end(), m_fullSearchResults.begin() + (m_page + 1) * 10)
+            std::min(m_fullSearchResults.end(), m_fullSearchResults.begin() + std::min<size_t>(m_fullSearchResults.size(), (m_page + 1) * 10))
         );
 
-        if (auto storedLevels = glm->getStoredOnlineLevels(jasmine::search::getKey(searchObject))) {
+        if (auto storedLevels = glm->getStoredOnlineLevels(levelSearchKey(searchObject).c_str())) {
             loadLevelsFinished(storedLevels, "", 0);
             setupPageInfo("", "");
         }
@@ -433,23 +390,16 @@ void IDListLayer::setupPageInfo(std::string, const char*) {
     m_countLabel->limitLabelWidth(100.0f, 0.6f, 0.0f);
 }
 
-void IDListLayer::onSearch(CCObject* sender) {
-    auto& query = m_searchBar->getString();
-    if (m_query != query) {
-        showLoading();
-        if (pemonlistEnabled) {
-            IntegratedDemonlist::loadPemonlist(m_pemonlistListener, [this, query = query] {
-                m_page = 0;
-                populateList(std::move(query));
-            }, m_pemonlistFailure);
-        }
-        else {
-            IntegratedDemonlist::loadAREDL(m_aredlListener, [this, query = query] {
-                m_page = 0;
-                populateList(std::move(query));
-            }, m_aredlFailure);
-        }
+void IDListLayer::onSearch(CCObject*) {
+    auto query = m_searchBar->getString();
+    if (m_query == query) return;
+    m_page = 0;
+    if (!IntegratedDemonlist::hasCurrentLevels()) {
+        m_query = query;
+        loadLists();
+        return;
     }
+    populateList(query);
 }
 
 void IDListLayer::page(int page) {

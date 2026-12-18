@@ -1,26 +1,36 @@
-# Integrated Demonlist
-Simple [AREDL](https://aredl.net) and [Pemonlist](https://pemonlist.com) integration.
+# Integrated TLL
 
-## Features
-- A new button in the level search screen that opens the demon list
-- A search box that allows you to search for a demon in the list by name
-- Page navigation buttons that allow you to navigate through the list
-- Buttons that allow you to switch between the AREDL (For classic demons) and the Pemonlist (For platformer demons)
-- A button in the map pack menu that opens the AREDL pack list
-- Text on a demon's search box that states its position on the list (If on the list and the text is enabled in the mod settings)
+A Geode mod for Geometry Dash that browses The Lounge List's Main, Challenge
+and Platformer lists. In-Completion is excluded.
 
-## Credits
-- [availax](https://gdbrowser.com/u/1621348) - Designer of the demon icon
-- [Prevter](https://gdbrowser.com/u/7696536) - Help with shaders
-- [dankmeme01](https://gdbrowser.com/u/9735891) - Help with shaders
-- [hiimjasmine00](https://gdbrowser.com/u/7466002) - Creator of the mod
+## Setup
 
-## Gallery
-![AREDL](https://raw.githubusercontent.com/hiimjasmine00/IntegratedDemonlist/refs/heads/master/resources/aredl.png)
+1. Deploy the updated `The-Lounge-List` website, including its `api` directory.
+   The server must support the existing PHP API routing and database schema.
+2. Build and install the mod with Geode 5.10.1 for Geometry Dash 2.2081.
+3. In the mod settings, set **The Lounge List website URL** to the site's base
+   URL, including any subdirectory (for example `https://example.com/tll`).
+   Open the list from the demon-list button on the level search screen.
 
-![Pemonlist](https://raw.githubusercontent.com/hiimjasmine00/IntegratedDemonlist/refs/heads/master/resources/pemonlist.png)
+The mod uses `GET /api/v1/tll/levels/` and optionally its `level_id` filter.
+The site must be reachable from the game. The endpoint follows the site's
+existing API access configuration. If the site is private, configure network
+access appropriately before deployment.
 
-![AREDL Packs](https://raw.githubusercontent.com/hiimjasmine00/IntegratedDemonlist/refs/heads/master/resources/aredl-packs.png)
+Only entries with a valid positive Geometry Dash level ID can be displayed
+and opened in the game. The list selector supports name search, pagination
+and manual refresh. Level cells show matching TLL positions when ranking text
+is enabled. The old AREDL pack screen has been removed because TLL does not
+provide corresponding packs.
 
-## License
-This mod is licensed under the [MIT License](https://github.com/hiimjasmine00/IntegratedDemonlist/blob/master/LICENSE).
+## Build
+
+Set `GEODE_SDK` to the Geode SDK directory, then run
+
+```sh
+cmake -S . -B build
+cmake --build build --config RelWithDebInfo --target IntegratedDemonlist
+```
+
+Package the compiled mod with the Geode CLI. The original mod was created by
+[hiimjasmine00](https://gdbrowser.com/u/7466002). See [LICENSE](LICENSE).

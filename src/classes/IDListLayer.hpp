@@ -1,3 +1,5 @@
+#pragma once
+#include "../IntegratedDemonlist.hpp"
 #include <Geode/binding/LevelManagerDelegate.hpp>
 #include <Geode/binding/SetIDPopupDelegate.hpp>
 #include <Geode/ui/TextInput.hpp>
@@ -14,8 +16,9 @@ public:
 
     ~IDListLayer() override;
 protected:
-    geode::async::TaskHolder<geode::utils::web::WebResponse> m_aredlListener;
-    geode::async::TaskHolder<geode::utils::web::WebResponse> m_pemonlistListener;
+    geode::async::TaskHolder<geode::utils::web::WebResponse> m_listener;
+    size_t m_selected = 0;
+    std::array<CCMenuItemSpriteExtra*, 3> m_listButtons {};
     GJListLayer* m_list;
     cocos2d::CCLabelBMFont* m_listLabel;
     LoadingCircle* m_loadingCircle;
@@ -30,14 +33,11 @@ protected:
     CCMenuItemSpriteExtra* m_randomButton;
     CCMenuItemSpriteExtra* m_firstButton;
     CCMenuItemSpriteExtra* m_lastButton;
-    CCMenuItemSpriteExtra* m_starToggle;
-    CCMenuItemSpriteExtra* m_moonToggle;
     CCMenuItemSpriteExtra* m_searchButton;
     int m_page = 0;
     std::string m_query;
     std::vector<std::string> m_fullSearchResults;
-    geode::CopyableFunction<void(int)> m_aredlFailure;
-    geode::CopyableFunction<void(int)> m_pemonlistFailure;
+    void loadLists();
 
     bool init() override;
     void onSearch(cocos2d::CCObject*);
@@ -45,8 +45,7 @@ protected:
     void onPrevPage(cocos2d::CCObject*);
     void onNextPage(cocos2d::CCObject*);
     void onRefresh(cocos2d::CCObject*);
-    void onStar(cocos2d::CCObject*);
-    void onMoon(cocos2d::CCObject*);
+    void onSelectList(cocos2d::CCObject*);
     void onPage(cocos2d::CCObject*);
     void onRandom(cocos2d::CCObject*);
     void onFirst(cocos2d::CCObject*);
